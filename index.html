@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="disabled-adaptations" content="watch">
+<title>Pêche</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#06263d;color:#fff;font-family:-apple-system,sans-serif}
+#jeu{width:100%;height:calc(100% - 28px);min-height:150px;border:0;padding:4px;box-sizing:border-box;
+ background:#0b4a6f;color:#fff;font:inherit;text-align:center;touch-action:manipulation;-webkit-user-select:none}
+#jeu span{display:block}
+#menu{padding:4px}
+#menu h1{font-size:14px;text-align:center;margin:2px 0 6px}
+#menu button,#retour{display:block;width:100%;border:0;border-radius:8px;color:#fff;font:inherit}
+#menu button{min-height:40px;margin:0 0 5px;font-size:14px;font-weight:700}
+#retour{display:none;min-height:28px;font-size:12px;background:#04202f}
+#jeu{display:none}
+#menu p,#page p{font-size:12px;text-align:center;margin:0 0 6px}
+#page{display:none;padding:4px}
+#page div{font-size:12px;background:#0b4a6f;border-radius:8px;padding:5px 7px;margin-bottom:4px}
+#page div.non{opacity:.45}
+#menu button.autre{background:#04202f}
+#aide{white-space:pre-line}
+#score{font-size:11px;opacity:.8}
+#icone{font-size:44px;line-height:1.3;min-height:57px}
+#icone svg{display:block;margin:0 auto}
+#texte{font-size:17px;font-weight:700}
+#aide{font-size:12px;opacity:.85}
+#barres{display:none;margin:4px 8px}
+.barre{display:block;height:8px;margin:3px 0;background:#04202f;border-radius:4px;overflow:hidden}
+.barre i{display:block;height:100%;width:0}
+#prise{background:#4cd964}
+#tension{background:#ffcc00}
+</style>
+</head>
+<body>
+<div id="menu"><h1>Où pêcher ?</h1><p id="profil"></p></div>
+<div id="page"></div>
+<button id="retour" type="button"></button>
+<button id="jeu" type="button">
+ <span id="score"></span>
+ <span id="icone"></span>
+ <span id="texte"></span>
+ <span id="barres"><span class="barre"><i id="prise"></i></span><span class="barre"><i id="tension"></i></span></span>
+ <span id="aide"></span>
+</button>
+<script>
+// poisson : [nom, icône, poids min, poids max (lb), chance, force]
+var BOTTE=["Vieille botte","🥾",1,2,5,2];
+var LIEUX=[
+ {nom:"Lac Saint-Pierre",icone:"🌾",fond:"#3d6b4f",poissons:[
+  ["Barbotte","🐟",0.5,2,30,5],["Doré","🐠",1,8,22,8],["Achigan","🐟",1,5,20,7],
+  ["Brochet","🐊",3,18,14,10],["Carpe","🐡",4,30,9,11]]},
+ {nom:"Lac Saint-Jean",icone:"🏖️",fond:"#0b4a6f",poissons:[
+  ["Perchaude","🐟",0.2,1,32,4],["Doré","🐠",1,8,26,8],["Ouananiche","🐠",1,7,18,9],
+  ["Lotte","🐍",1,8,12,6],["Brochet","🐊",3,18,10,10]]},
+ {nom:"Lac en forêt",icone:"🌲",fond:"#1f5136",poissons:[
+  ["Truite mouchetée","🐠",0.3,3,60,5],["Omble chevalier","🐠",0.5,4,12,6],["Touladi","🐟",3,25,10,10]]},
+ {nom:"Rivière Matane",icone:"⛰️",fond:"#2c5f77",poissons:[
+  ["Truite de mer","🐠",1,6,40,7],["Saumon atlantique","🐟",5,30,18,11],["Anguille","🐍",1,6,14,6]]},
+ {nom:"Rivière Outaouais",icone:"🌅",fond:"#6b4a2b",poissons:[
+  ["Achigan","🐟",1,5,35,7],["Doré","🐠",1,8,25,8],["Barbue","🐟",2,20,18,9],
+  ["Esturgeon","🦈",10,60,7,12],["Maskinongé","🐊",10,40,6,12]]},
+ {nom:"Fjord (sur glace)",icone:"❄️",fond:"#4a6b8a",poissons:[
+  ["Éperlan","🐟",0.1,0.4,40,3],["Sébaste","🐡",0.5,4,30,6],["Morue","🐟",2,15,18,9],
+  ["Turbot","🐟",3,20,10,10]]}
+];
+var lieu=LIEUX[0];
+// dessins des poissons (tête à droite, dans un cadre 120 x 60)
+// c: dos, v: ventre, f: nageoires, h: demi-hauteur, q: queue (1 fourchue, 0 arrondie)
+var ESPECES={
+ "Perchaude":{c:"#e8c32e",v:"#f7e9a0",f:"#f07a22",h:14,q:1,barres:"#3d4a1c",epines:1},
+ "Doré":{c:"#a98a2c",v:"#f1dc8e",f:"#c9a640",h:11,q:1,marbre:"#5c4a17",epines:1,bout:1},
+ "Achigan":{c:"#5f7d33",v:"#cdd79a",f:"#4c6128",h:14,q:1,bande:"#26361a",epines:1,gueule:1},
+ "Brochet":{c:"#4f6b2f",v:"#d8dfae",f:"#a8763a",h:9,q:1,points:"#e3e8b0",long:1},
+ "Maskinongé":{c:"#a7a77a",v:"#e8e6c8",f:"#a35f36",h:10,q:1,barres:"#55552f",long:1},
+ "Barbotte":{c:"#4a3b2c",v:"#c9ad6e",f:"#33281d",h:12,q:0,moustaches:4},
+ "Barbue":{c:"#6d7f8e",v:"#dbe2e6",f:"#4f5f6d",h:12,q:1,moustaches:4,points:"#34424e"},
+ "Carpe":{c:"#a4742c",v:"#e6c472",f:"#b8602c",h:18,q:1,ecailles:"#6e4a14",moustaches:2},
+ "Truite mouchetée":{c:"#3f5233",v:"#ee8a3a",f:"#d9531e",h:12,q:0,marbre:"#b9c27a",points:"#e8352c",lisere:1},
+ "Omble chevalier":{c:"#4b6d78",v:"#f26b4a",f:"#e0562f",h:11,q:1,points:"#ffc2c2",lisere:1},
+ "Touladi":{c:"#56665c",v:"#cfd6cc",f:"#475249",h:12,q:1,points:"#e6ead9"},
+ "Truite de mer":{c:"#5d7f8c",v:"#e6edf0",f:"#8aa0a8",h:12,q:0,points:"#d8607a"},
+ "Saumon atlantique":{c:"#5b7690",v:"#eef2f5",f:"#6d8296",h:12,q:1,points:"#1d2730"},
+ "Ouananiche":{c:"#46708f",v:"#dce6ec",f:"#55748c",h:11,q:1,points:"#14222e"},
+ "Éperlan":{c:"#8fb3a8",v:"#f4f8f8",f:"#9bb8b8",h:7,q:1,bande:"#dfe9f2"},
+ "Sébaste":{c:"#d9432b",v:"#f59a78",f:"#b8321e",h:16,q:0,epines:1,grosOeil:1},
+ "Morue":{c:"#8a7a45",v:"#e3dcc0",f:"#6f6236",h:13,q:0,points:"#4f4420",dorsales:3,barbillon:1}
+};
+function dessin(nom){
+ var d=ESPECES[nom],o="",i;
+ function el(balise,attr){o+="<"+balise+" "+attr+"/>";}
+ function chemin(trace,couleur){el("path",'d="'+trace+'" fill="'+couleur+'"');}
+ function trait(trace,couleur,l){el("path",'d="'+trace+'" fill="none" stroke="'+couleur+'" stroke-width="'+l+'" stroke-linecap="round"');}
+ function rond(x,y,r,couleur){el("circle",'cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+couleur+'"');}
+ if(nom==="Anguille"){
+  trait("M8 38 C24 14 40 14 54 30 S86 48 106 28","#5a5a2a",10);
+  trait("M8 40 C24 17 40 17 54 33 S86 51 105 32","#c9b45a",3);
+  rond(106,27,1.8,"#fff");rond(106.4,27,1,"#000");
+ }else if(nom==="Lotte"){
+  chemin("M6 30 C20 20 50 18 80 17 Q112 18 116 30 Q108 42 80 42 C50 40 20 40 6 30Z","#7d6b34");
+  trait("M14 24 Q40 12 74 17","#5c4c20",4);trait("M14 36 Q40 48 70 41","#5c4c20",4);
+  for(i=0;i<14;i++)rond(22+i*6,25+(i*7)%11,2.6,"#3f3212");
+  trait("M108 38 L110 48","#5c4c20",2);
+  rond(104,25,2.4,"#fff");rond(104.5,25,1.4,"#000");
+ }else if(nom==="Esturgeon"){
+  chemin("M22 30 L4 10 Q16 22 28 27 L10 42 L26 34Z","#5d6258");
+  chemin("M20 30 Q50 14 88 21 L118 33 L90 38 Q50 44 20 33Z","#70766a");
+  chemin("M24 34 Q55 44 92 37 L108 34 Q60 36 24 32Z","#d6d4c0");
+  chemin("M38 38 L34 48 L48 41Z","#5d6258");chemin("M80 39 L74 49 L90 39Z","#5d6258");
+  for(i=0;i<7;i++){var x=34+i*9,y=23-(i>1&&i<6?3:0);chemin("M"+x+" "+y+" l4 -6 l4 6Z","#d6d4c0");}
+  trait("M105 36 l-1 8 M109 35 l0 8","#d6d4c0",1.2);
+  rond(96,27,2,"#fff");rond(96.4,27,1.2,"#000");
+ }else if(nom==="Turbot"){
+  chemin("M26 30 L6 20 Q12 30 6 40Z","#3c3a36");
+  chemin("M22 30 Q60 -4 106 24 Q116 30 106 36 Q60 64 22 30Z","#3c3a36");
+  chemin("M32 30 Q62 8 102 27 Q106 30 102 33 Q62 52 32 30Z","#5a564e");
+  trait("M30 30 Q60 24 90 30","#8a857a",1.5);
+  rond(96,22,2.6,"#fff");rond(96.4,22,1.4,"#000");rond(102,28,2.6,"#fff");rond(102.4,28,1.4,"#000");
+ }else{
+  var h=d.h,museau=d.long?118:112;
+  var corps="M24 30 C42 "+(30-h*1.5)+" 82 "+(30-h*1.35)+" "+(d.long?"100 "+(30-h*0.5)+" L"+museau+" 29 L"+museau+" 33 L100 "+(30+h*0.6):museau+" 30 L"+museau+" 31 L100 "+(30+h*0.55))+" C82 "+(30+h*1.35)+" 42 "+(30+h*1.4)+" 24 30Z";
+  // queue
+  chemin(d.q?"M28 30 L6 "+(30-h-4)+" Q18 30 6 "+(34+h)+"Z":"M28 30 L12 "+(28-h)+" Q2 30 12 "+(32+h)+"Z",d.f);
+  // nageoires (le brochet et le maskinongé ont la dorsale loin derrière)
+  var haut=30-h;
+  if(d.dorsales){for(i=0;i<3;i++)chemin("M"+(40+i*18)+" "+(haut+2)+" l6 -9 l10 10Z",d.f);}
+  else if(d.long){chemin("M36 "+(haut+3)+" L38 "+(haut-8)+" L58 "+(haut+1)+"Z",d.f);chemin("M36 "+(57-h*2+h*3-30)+" L38 "+(38+h)+" L56 "+(29+h)+"Z",d.f);}
+  else if(d.epines){chemin("M48 "+(haut)+" L52 "+(haut-11)+" L57 "+(haut-4)+" L62 "+(haut-12)+" L67 "+(haut-5)+" L73 "+(haut-11)+" L80 "+(haut+1)+"Z",d.f);chemin("M34 "+(haut+4)+" l4 -9 l10 6Z",d.f);}
+  else chemin("M50 "+(haut+1)+" Q60 "+(haut-13)+" 76 "+(haut+1)+"Z",d.f);
+  var bas=30+h;
+  chemin("M44 "+(bas-3)+" L38 "+(bas+8)+" L56 "+(bas-1)+"Z",d.f);
+  chemin("M70 "+(bas-2)+" L66 "+(bas+8)+" L80 "+(bas-2)+"Z",d.f);
+  if(d.lisere){trait("M44 "+(bas-3)+" L38 "+(bas+8),"#fff",1.8);trait("M70 "+(bas-2)+" L66 "+(bas+8),"#fff",1.8);}
+  if(d.bout)rond(10,32+h,3,"#fff");
+  // corps : dos, puis ventre et motifs découpés à l'intérieur
+  var id="c"+Object.keys(ESPECES).indexOf(nom);
+  o+='<clipPath id="'+id+'"><path d="'+corps+'"/></clipPath>';
+  chemin(corps,d.c);
+  o+='<g clip-path="url(#'+id+')">';
+  chemin("M0 "+(30+h*0.25)+" Q60 "+(30+h*0.55)+" 120 31 L120 60 L0 60Z",d.v);
+  if(d.barres)for(i=0;i<6;i++)trait("M"+(40+i*10)+" "+(30-h-2)+" l-3 "+(h*1.5),d.barres,3.5);
+  if(d.marbre)for(i=0;i<9;i++)trait("M"+(36+i*7)+" "+(30-h*0.7+(i%3)*2)+" q4 -3 6 2",d.marbre,2);
+  if(d.bande)trait("M28 31 L98 30",d.bande,4);
+  if(d.points)for(i=0;i<18;i++)rond(34+(i*17)%62,30-h*0.75+(i*5)%(h*1.2),1.5,d.points);
+  if(d.ecailles)for(i=0;i<24;i++)trait("M"+(38+(i%8)*7+(i/8|0)%2*3)+" "+(20+(i/8|0)*8)+" q5 4 0 8",d.ecailles,1);
+  o+="</g>";
+  trait("M88 "+(30-h*0.6)+" q-7 "+(h*0.65)+" 0 "+(h*1.25),"rgba(0,0,0,.35)",1.5);
+  chemin("M82 32 L68 "+(34+h*0.4)+" L82 37Z",d.f);
+  rond(97,28,d.grosOeil?4.5:2.6,"#fff");rond(97.6,28,d.grosOeil?2.8:1.5,"#000");
+  trait("M"+museau+" 32 L"+(d.gueule?92:102)+" 35","rgba(0,0,0,.5)",1.2);
+  if(d.moustaches){trait("M108 33 q8 6 6 14 M104 34 q2 9 -3 14","#222",1.3);if(d.moustaches>2)trait("M108 28 q10 -6 9 -15 M104 27 q1 -9 -4 -14","#222",1.3);}
+  if(d.barbillon)trait("M104 35 l1 9",d.f,1.8);
+ }
+ return '<svg viewBox="0 0 120 60" width="110" height="55" role="img" aria-label="'+nom+'">'+o+'</svg>';
+}
+var etat="pret",minuterie=null,boucle=null,poisson=null,prise=0,tension=0,dernier=0;
+var J={nb:0,record:0,argent:0,points:0,niveau:1,botte:0,especes:{},lieux:{},succes:{}};
+try{
+ J.nb=+localStorage.getItem("nb")||0;J.record=+localStorage.getItem("record")||0;
+ var lu=JSON.parse(localStorage.getItem("peche"));
+ for(var k in lu)J[k]=lu[k];
+}catch(e){}
+function sauver(){try{localStorage.setItem("peche",JSON.stringify(J));}catch(e){}}
+
+// bonus : un à chaque niveau, en rotation, 5 rangs au maximum
+var BONUS=[
+ ["🧵","Ligne solide","tension -6 %"],
+ ["⚙️","Meilleur moulinet","prise +8 %"],
+ ["💰","Bon vendeur","argent +10 %"],
+ ["🪝","Bon hameçon","+0,15 s pour ferrer"]
+];
+function rang(i){return Math.min(5,Math.floor((J.niveau+2-i)/4));}
+// points requis pour atteindre le niveau n : 100, 300, 600, 1000...
+function seuil(n){return 50*n*(n-1);}
+
+// accomplissements : [id, nom, description, récompense $, condition]
+function total(o){return Object.keys(o).length;}
+var NB_ESPECES=(function(){var o={};LIEUX.forEach(function(l){l.poissons.forEach(function(p){o[p[0]]=1;});});return total(o);})();
+var SUCCES=[
+ ["p1","Première prise","Attraper un poisson",10,function(){return J.nb>=1;}],
+ ["p10","Habitué","10 prises",50,function(){return J.nb>=10;}],
+ ["p50","Vrai pêcheur","50 prises",200,function(){return J.nb>=50;}],
+ ["botte","Bien chaussé","Pêcher la vieille botte",15,function(){return J.botte>0;}],
+ ["l10","Belle pièce","Un poisson de 10 lb",50,function(){return J.record>=10;}],
+ ["l30","Monstre","Un poisson de 30 lb",250,function(){return J.record>=30;}],
+ ["dore","Roi du doré","10 dorés",100,function(){return J.especes["Doré"]>=10;}],
+ ["musk","Légende","Attraper un maskinongé",300,function(){return J.especes["Maskinongé"]>0;}],
+ ["tour","Tour du Québec","Une prise à chaque lieu",200,function(){return total(J.lieux)>=LIEUX.length;}],
+ ["tout","Collectionneur","Toutes les espèces",1000,function(){return total(J.especes)>=NB_ESPECES;}],
+ ["riche","Magot","Avoir 1000 $",100,function(){return J.argent>=1000;}],
+ ["n5","Expert","Atteindre le niveau 5",150,function(){return J.niveau>=5;}]
+];
+
+function $(id){return document.getElementById(id);}
+function afficher(icone,texte,aide){
+ $("icone").textContent=icone;$("texte").textContent=texte;$("aide").textContent=aide;
+ $("score").textContent="Niv. "+J.niveau+" · "+J.points+" pts · "+J.argent+" $";
+}
+function stop(){clearTimeout(minuterie);clearInterval(boucle);$("barres").style.display="none";}
+function fin(icone,texte,aide){
+ stop();etat="pause";afficher(icone,texte,aide);
+ // petite pause pour ne pas relancer par accident
+ minuterie=setTimeout(function(){etat="pret";},aide.indexOf("\n")<0?700:1600);
+}
+function lancer(){
+ etat="attente";afficher("🎣","Chut…","Attends que ça morde");
+ minuterie=setTimeout(mordre,1500+Math.random()*3500);
+}
+function mordre(){
+ etat="mord";afficher("❗","ÇA MORD !","Touche vite !");
+ minuterie=setTimeout(function(){fin("💨","Il est parti","Touche pour relancer");},1500+150*rang(3));
+}
+function choisir(){
+ var liste=lieu.poissons.concat([BOTTE]),total=0,i;
+ for(i=0;i<liste.length;i++)total+=liste[i][4];
+ var r=Math.random()*total;
+ for(i=0;i<liste.length;i++){r-=liste[i][4];if(r<0)return liste[i];}
+ return liste[0];
+}
+function ferrer(){
+ stop();etat="combat";poisson=choisir();prise=35;tension=20;dernier=0;
+ afficher("🌊","Mouline !","Pas trop vite…");
+ $("barres").style.display="block";dessiner();
+ boucle=setInterval(function(){
+  tension=Math.max(0,tension-4);
+  prise-=poisson[5]*0.1;
+  if(prise<=0)fin("💨","Il s'est sauvé","Touche pour relancer");
+  else dessiner();
+ },150);
+}
+function mouliner(){
+ var t=Date.now();if(t-dernier<80)return;dernier=t;
+ prise+=9*(1+0.08*rang(1));tension+=(10+poisson[5])*(1-0.06*rang(0));
+ if(tension>=100)fin("💥","Ligne cassée !","Va plus doucement");
+ else if(prise>=100)attraper();
+ else dessiner();
+}
+function dessiner(){
+ $("prise").style.width=Math.max(0,Math.min(100,prise))+"%";
+ $("tension").style.width=Math.min(100,tension)+"%";
+ $("tension").style.background=tension>70?"#ff3b30":"#ffcc00";
+}
+function attraper(){
+ var p=poisson,poids=p[2]+Math.random()*(p[3]-p[2]),lignes=[],points=0,argent=0,mieux=false;
+ poids=Math.round(poids*10)/10;
+ if(p[0]==="Vieille botte")J.botte++;
+ else{
+  // plus le poisson est lourd et combatif, plus il rapporte
+  points=Math.round(p[5]*5+poids*p[5]);
+  argent=Math.max(1,Math.round(poids*p[5]*0.4*(1+0.1*rang(2))));
+  J.nb++;J.points+=points;J.argent+=argent;
+  J.especes[p[0]]=(J.especes[p[0]]||0)+1;J.lieux[lieu.nom]=1;
+  if(poids>J.record){J.record=poids;mieux=true;}
+ }
+ lignes.push(poids.toFixed(1)+" lb"+(mieux?" · RECORD !":""));
+ if(points)lignes.push("+"+points+" pts · +"+argent+" $");
+ monterNiveau(lignes);
+ SUCCES.forEach(function(a){
+  if(!J.succes[a[0]]&&a[4]()){J.succes[a[0]]=1;J.argent+=a[3];lignes.push("🏆 "+a[1]+" +"+a[3]+" $");}
+ });
+ sauver();
+ fin(p[1],p[0],lignes.join("\n"));
+ if(p!==BOTTE)$("icone").innerHTML=dessin(p[0]);
+}
+function monterNiveau(lignes){
+ while(J.points>=seuil(J.niveau+1)){
+  J.niveau++;
+  var prime=J.niveau*25,i=(J.niveau-2)%4;
+  J.argent+=prime;
+  lignes.push("⭐ Niveau "+J.niveau+" +"+prime+" $");
+  if(J.niveau<=21)lignes.push(BONUS[i][0]+" "+BONUS[i][1]);
+ }
+}
+$("jeu").onclick=function(){
+ if(etat==="pret")lancer();
+ else if(etat==="attente")fin("🙊","Trop tôt !","Le poisson a eu peur");
+ else if(etat==="mord")ferrer();
+ else if(etat==="combat")mouliner();
+};
+function ouvrirPage(titre,rangees){
+ var p=$("page");p.innerHTML="";
+ function ajouter(balise,texte,classe){
+  var e=document.createElement(balise);e.textContent=texte;if(classe)e.className=classe;p.appendChild(e);return e;
+ }
+ var r=ajouter("button","‹ Retour");r.id="fermer";r.type="button";r.onclick=ouvrirMenu;
+ r.style.cssText="display:block;width:100%;min-height:30px;border:0;border-radius:8px;background:#04202f;color:#fff;margin-bottom:6px";
+ ajouter("p",titre);
+ rangees.forEach(function(x){ajouter("div",x[0],x[1]?"":"non");});
+ $("menu").style.display="none";p.style.display="block";window.scrollTo(0,0);
+}
+function pageSucces(){
+ ouvrirPage("🏆 "+total(J.succes)+" / "+SUCCES.length,SUCCES.map(function(a){
+  return [(J.succes[a[0]]?"✅ ":"🔒 ")+a[1]+" : "+a[2]+" ("+a[3]+" $)",J.succes[a[0]]];
+ }));
+}
+function pageBonus(){
+ var suite=Math.max(0,seuil(J.niveau+1)-J.points);
+ ouvrirPage("Prochain niveau dans "+suite+" pts",BONUS.map(function(b,i){
+  return [b[0]+" "+b[1]+" "+rang(i)+"/5 : "+b[2]+" par rang",rang(i)>0];
+ }).concat([["🐟 "+J.nb+" prises · record "+J.record.toFixed(1)+" lb",true]]));
+}
+function ouvrirMenu(){
+ stop();etat="pret";
+ $("page").style.display="none";
+ $("profil").textContent="Niv. "+J.niveau+" · "+J.points+" pts · "+J.argent+" $";
+ window.scrollTo(0,0);
+ $("menu").style.display="block";$("jeu").style.display="none";$("retour").style.display="none";
+}
+function choisirLieu(l){
+ lieu=l;
+ $("menu").style.display="none";$("jeu").style.display="block";$("retour").style.display="block";
+ $("jeu").style.background=l.fond;
+ $("retour").textContent="‹ "+l.nom;
+ afficher("🎣","Prêt ?","Touche pour lancer");
+}
+LIEUX.forEach(function(l){
+ var b=document.createElement("button");
+ b.type="button";b.textContent=l.icone+" "+l.nom;b.style.background=l.fond;
+ b.onclick=function(){choisirLieu(l);};
+ $("menu").appendChild(b);
+});
+[["🏆 Accomplissements",pageSucces],["⭐ Mes bonus",pageBonus]].forEach(function(x){
+ var b=document.createElement("button");
+ b.type="button";b.className="autre";b.textContent=x[0];b.onclick=x[1];
+ $("menu").appendChild(b);
+});
+$("retour").onclick=ouvrirMenu;
+ouvrirMenu();
+</script>
+</body>
+</html>
