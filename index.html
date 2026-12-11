@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="disabled-adaptations" content="watch">
 <title>Pêche</title>
 <style>
@@ -32,6 +32,12 @@ html,body{margin:0;padding:0;height:100%;background:#06263d;color:#fff;font-fami
 .barre i{display:block;height:100%;width:0}
 #prise{background:#4cd964}
 #tension{background:#ffcc00}
+/* plein écran : le fond couvre tout, le contenu évite les coins arrondis */
+html,body{height:auto;min-height:100%}
+body{min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#jeu{height:auto;min-height:150px;min-height:calc(100vh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));background:transparent}
+#retour{background:rgba(0,0,0,.35)}
+#icone svg{width:70%;max-width:180px;height:auto}
 </style>
 </head>
 <body>
@@ -303,6 +309,7 @@ function pageBonus(){
 }
 function ouvrirMenu(){
  stop();etat="pret";
+ document.body.style.background=document.documentElement.style.background="";
  $("page").style.display="none";
  $("profil").textContent="Niv. "+J.niveau+" · "+J.points+" pts · "+J.argent+" $";
  window.scrollTo(0,0);
@@ -311,7 +318,7 @@ function ouvrirMenu(){
 function choisirLieu(l){
  lieu=l;
  $("menu").style.display="none";$("jeu").style.display="block";$("retour").style.display="block";
- $("jeu").style.background=l.fond;
+ document.body.style.background=document.documentElement.style.background=l.fond;
  $("retour").textContent="‹ "+l.nom;
  afficher("🎣","Prêt ?","Touche pour lancer");
 }
